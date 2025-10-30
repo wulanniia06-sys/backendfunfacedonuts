@@ -1,0 +1,389 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin Dashboard - FunFaceDonuts</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <style>
+        /* Gaya Kustom Dashboard */
+        .card {
+            box-shadow: 0 4px 6px -1px rgba(0,0,0,0.1), 0 2px 4px -2px rgba(0,0,0,0.1);
+        }
+        .loading-spinner {
+            border-top-color: #f3f3f3;
+            border-left-color: #ff6b9d;
+            border-right-color: #ff6b9d;
+            border-bottom-color: #ff6b9d;
+            animation: spin 1s linear infinite;
+        }
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body class="bg-gray-100 font-sans">
+
+    <div id="auth-screen" class="fixed inset-0 bg-white z-50 flex items-center justify-center">
+        <div class="bg-white p-8 rounded-lg shadow-xl w-full max-w-sm">
+            <h2 class="text-3xl font-bold mb-6 text-center text-pink-600">Admin Login 🍩</h2>
+            <p class="mb-4 text-gray-600 text-center">Masukkan Kata Sandi Admin</p>
+            <input type="password" id="admin-password" placeholder="Kata Sandi Rahasia" 
+                   class="w-full px-4 py-3 border border-gray-300 rounded-lg mb-4 focus:ring-pink-500 focus:border-pink-500">
+            <button onclick="checkAuth()" 
+                    class="w-full bg-pink-600 text-white py-3 rounded-lg font-bold hover:bg-pink-700 transition-colors">
+                Masuk
+            </button>
+            <p id="auth-message" class="mt-3 text-sm text-red-500 text-center"></p>
+        </div>
+    </div>
+
+    <div id="dashboard-content" class="hidden">
+        <header class="bg-white shadow">
+            <div class="max-w-7xl mx-auto py-6 px-4 sm:px-6 lg:px-8 flex justify-between items-center">
+                <h1 class="text-3xl font-bold text-gray-900">
+                    FunFaceDonuts Admin Panel
+                </h1>
+                <button onclick="logout()" class="bg-gray-200 text-gray-700 px-4 py-2 rounded-lg hover:bg-gray-300 transition-colors">
+                    Keluar
+                </button>
+            </div>
+        </header>
+
+        <main class="max-w-7xl mx-auto py-6 sm:px-6 lg:px-8">
+
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
+                <div class="card bg-white p-6 rounded-lg border-l-4 border-pink-500">
+                    <p class="text-sm font-medium text-gray-500">Total Pemesanan</p>
+                    <p id="total-pemesanan" class="text-3xl font-bold text-gray-900 mt-1">...</p>
+                </div>
+                <div class="card bg-white p-6 rounded-lg border-l-4 border-yellow-500">
+                    <p class="text-sm font-medium text-gray-500">Pesan Kontak Baru</p>
+                    <p id="total-kontak" class="text-3xl font-bold text-gray-900 mt-1">...</p>
+                </div>
+                <div class="card bg-white p-6 rounded-lg border-l-4 border-green-500">
+                    <p class="text-sm font-medium text-gray-500">Acara Hari Ini</p>
+                    <p id="acara-hari-ini" class="text-3xl font-bold text-gray-900 mt-1">...</p>
+                </div>
+            </div>
+
+            <h2 class="text-2xl font-bold text-gray-800 mb-4">Jadwal Pemesanan Acara 📅</h2>
+            <div class="card bg-white p-6 rounded-lg overflow-x-auto">
+                <div id="loading-pemesanan" class="text-center py-10 hidden">
+                    <div class="loading-spinner border-4 rounded-full w-12 h-12 mx-auto"></div>
+                    <p class="mt-3 text-gray-500">Memuat data pemesanan...</p>
+                </div>
+                <table class="min-w-full divide-y divide-gray-200" id="pemesanan-table">
+                    <thead class="bg-gray-50">
+                        <tr>
+                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Selesai</th>
+                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Tgl/Waktu</th>
+                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Nama & Kontak</th>
+                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Paket/Produk</th>
+                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Alamat & Catatan</th>
+                        </tr>
+                    </thead>
+                    <tbody class="bg-white divide-y divide-gray-200">
+                        </tbody>
+                </table>
+            </div>
+            
+            <h2 class="text-2xl font-bold text-gray-800 mb-4 mt-10">Pesan Kontak Masuk 📧</h2>
+            <div class="card bg-white p-6 rounded-lg overflow-x-auto">
+                <div id="loading-kontak" class="text-center py-10 hidden">
+                    <div class="loading-spinner border-4 rounded-full w-12 h-12 mx-auto"></div>
+                    <p class="mt-3 text-gray-500">Memuat data kontak...</p>
+                </div>
+                <table class="min-w-full divide-y divide-gray-200" id="kontak-table">
+                    <thead class="bg-gray-50">
+                        <tr>
+                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Selesai</th>
+                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Waktu Kirim</th>
+                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Nama & Email</th>
+                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Nomor WA</th>
+                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Pesan</th>
+                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Aksi</th>
+                        </tr>
+                    </thead>
+                    <tbody class="bg-white divide-y divide-gray-200">
+                        </tbody>
+                </table>
+            </div>
+
+        </main>
+    </div>
+
+    <script>
+        // ====================================================================
+        // KONFIGURASI SUPABASE & AUTENTIKASI
+        // ====================================================================
+        
+        const SUPABASE_URL = 'https://qgjgkoktsmsxvinssiei.supabase.co'; 
+        // SERVICE ROLE KEY ANDA
+        const SUPABASE_SERVICE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InFnamdrb2t0c21zeHZpbnNzaWVpIiwicm9sZSI6InNlcnZpY2Vfcm9sZSIsImlhdCI6MTc1ODg1NDU0MywiZXhwIjoyMDc0NDMwNTQzfQ.ROFT-JA5jc5pO7HZ6EjeAgB-ZrHiz_bIOw3UdTdaK8I'; 
+        
+        // Kata Sandi Admin Sederhana 
+        const ADMIN_PASSWORD = 'adminfunface'; 
+
+        const db = supabase.createClient(SUPABASE_URL, SUPABASE_SERVICE_KEY);
+
+        // Objek untuk menyimpan status ceklis secara lokal (di browser admin)
+        let localStatus = JSON.parse(localStorage.getItem('admin_checklist_status')) || {};
+
+
+        // ====================================================================
+        // FUNGSI UTAMA OTENTIKASI
+        // ====================================================================
+
+        function checkAuth() {
+            const inputPass = document.getElementById('admin-password').value;
+            const msgElement = document.getElementById('auth-message');
+
+            if (inputPass === ADMIN_PASSWORD) {
+                localStorage.setItem('admin_auth', 'true');
+                msgElement.textContent = '';
+                showDashboard();
+            } else {
+                msgElement.textContent = 'Kata sandi salah. Akses ditolak.';
+                localStorage.removeItem('admin_auth');
+            }
+        }
+
+        function showDashboard() {
+            if (localStorage.getItem('admin_auth') === 'true') {
+                document.getElementById('auth-screen').classList.add('hidden');
+                document.getElementById('dashboard-content').classList.remove('hidden');
+                loadAllData();
+            } else {
+                document.getElementById('auth-screen').classList.remove('hidden');
+                document.getElementById('dashboard-content').classList.add('hidden');
+            }
+        }
+
+        function logout() {
+            localStorage.removeItem('admin_auth');
+            showDashboard();
+            location.reload(); 
+        }
+
+        // Jalankan pemeriksaan otentikasi saat memuat halaman
+        document.addEventListener('DOMContentLoaded', showDashboard);
+        
+
+        // ====================================================================
+        // FUNGSI CHECKLIST LOKAL
+        // ====================================================================
+
+        // Fungsi yang dipanggil saat ceklis diklik (NON-PERMANEN)
+        function handleLocalCheck(checkbox, id, type) {
+            const key = `${type}-${id}`;
+            const row = checkbox.closest('tr');
+            
+            if (checkbox.checked) {
+                localStatus[key] = true;
+                row.classList.add('opacity-70', 'bg-green-100');
+                // Hapus highlight kuning jika ada (karena sudah diselesaikan)
+                row.classList.remove('bg-yellow-100');
+            } else {
+                delete localStatus[key];
+                row.classList.remove('opacity-70', 'bg-green-100');
+                // Tambahkan kembali highlight kuning jika acara hari ini
+                const today = new Date().toISOString().split('T')[0];
+                if (type === 'pemesanan' && row.dataset.tanggal === today) {
+                    row.classList.add('bg-yellow-100');
+                }
+            }
+            
+            // Simpan status ke Local Storage
+            localStorage.setItem('admin_checklist_status', JSON.stringify(localStatus));
+        }
+
+        // Fungsi untuk menerapkan status ceklis lokal saat memuat data
+        function applyLocalStatus() {
+            localStatus = JSON.parse(localStorage.getItem('admin_checklist_status')) || {};
+            
+            for (const key in localStatus) {
+                const parts = key.split('-');
+                const type = parts[0];
+                const id = parts[1];
+                
+                const checkbox = document.getElementById(`${type}-${id}`);
+                if (checkbox) {
+                    const row = checkbox.closest('tr');
+                    checkbox.checked = true;
+                    row.classList.add('opacity-70', 'bg-green-100');
+                    row.classList.remove('bg-yellow-100');
+                }
+            }
+        }
+        
+
+        // ====================================================================
+        // FUNGSI UTAMA PENGAMBILAN DATA
+        // ====================================================================
+
+        async function loadAllData() {
+            await loadPemesanan();
+            await loadKontak();
+            applyLocalStatus(); // Terapkan status ceklis setelah data dimuat
+        }
+
+        async function loadPemesanan() {
+            const tableBody = document.querySelector('#pemesanan-table tbody');
+            const loading = document.getElementById('loading-pemesanan');
+            loading.classList.remove('hidden');
+            tableBody.innerHTML = ''; 
+            
+            try {
+                const { data, count, error } = await db
+                    .from('pemesanan_paket')
+                    .select('*', { count: 'exact' })
+                    .order('tanggal', { ascending: true });
+
+                if (error) throw error;
+                
+                document.getElementById('total-pemesanan').textContent = count;
+                let todayEvents = 0;
+
+                data.forEach(item => {
+                    const today = new Date().toISOString().split('T')[0];
+                    if (item.tanggal === today) {
+                        todayEvents++;
+                    }
+
+                    const row = tableBody.insertRow();
+                    row.dataset.tanggal = item.tanggal; // Simpan tanggal sebagai data attribute
+                    
+                    // Tentukan highlight hari ini (akan ditimpa oleh applyLocalStatus jika sudah diceklis)
+                    if (item.tanggal === today) {
+                        row.classList.add('bg-yellow-100');
+                    }
+
+                    row.innerHTML = `
+                        <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                            <input type="checkbox" 
+                                    class="h-4 w-4 text-pink-600 border-gray-300 rounded focus:ring-pink-500"
+                                    id="pemesanan-${item.id}"
+                                    onclick="handleLocalCheck(this, '${item.id}', 'pemesanan')"
+                            >
+                        </td>
+                        <td class="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">
+                            ${formatDate(item.tanggal)} <br> <span class="text-xs text-pink-600">${item.waktu} WIB</span>
+                        </td>
+                        <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                            <strong>${item.nama}</strong><br>
+                            WA: <a href="https://wa.me/${item.phone}" target="_blank" class="text-blue-500">${item.phone}</a>
+                        </td>
+                        <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500 font-semibold">
+                            ${item.paket}
+                        </td>
+                        <td class="px-6 py-4 text-sm text-gray-500 max-w-xs overflow-hidden text-ellipsis">
+                            ${item.alamat} <br> <span class="text-xs italic text-gray-600">Catatan: ${item.catatan}</span>
+                        </td>
+                    `;
+                });
+
+                document.getElementById('acara-hari-ini').textContent = todayEvents;
+
+                if (data.length === 0) {
+                     tableBody.innerHTML = `<tr><td colspan="5" class="text-center py-4 text-gray-500">Tidak ada pemesanan acara yang ditemukan.</td></tr>`;
+                }
+
+            } catch (error) {
+                console.error('Error memuat pemesanan:', error);
+                tableBody.innerHTML = `<tr><td colspan="5" class="text-center py-4 text-red-500">Gagal memuat data: ${error.message}</td></tr>`;
+            } finally {
+                loading.classList.add('hidden');
+            }
+        }
+
+        async function loadKontak() {
+            const tableBody = document.querySelector('#kontak-table tbody');
+            const loading = document.getElementById('loading-kontak');
+            loading.classList.remove('hidden');
+            tableBody.innerHTML = ''; 
+
+            try {
+                const { data, count, error } = await db
+                    .from('pesan_kontak')
+                    .select('*', { count: 'exact' })
+                    .order('created_at', { ascending: false });
+
+                if (error) throw error;
+
+                document.getElementById('total-kontak').textContent = count;
+
+                data.forEach(item => {
+                    const row = tableBody.insertRow();
+                    
+                    // Siapkan pesan balasan default
+                    const defaultReply = `Halo ${item.nama}! Kami telah menerima pesan Anda mengenai "${item.pesan.substring(0, 30)}...". Ada yang bisa kami bantu lebih lanjut?`;
+                    const encodedReply = encodeURIComponent(defaultReply);
+                    
+                    // Pastikan format nomor telepon adalah internasional (tanpa '+')
+                    const phoneNumber = item.phone.startsWith('62') ? item.phone : `62${item.phone.substring(1)}`;
+
+                    row.innerHTML = `
+                        <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                            <input type="checkbox" 
+                                    class="h-4 w-4 text-pink-600 border-gray-300 rounded focus:ring-pink-500"
+                                    id="kontak-${item.id}"
+                                    onclick="handleLocalCheck(this, '${item.id}', 'kontak')"
+                            >
+                        </td>
+                        <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">${formatDateTime(item.created_at)}</td>
+                        <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                            <strong>${item.nama}</strong><br>
+                            Email: ${item.email || '-'}
+                        </td>
+                        <td class="px-6 py-4 whitespace-nowrap text-sm">
+                            <a href="https://wa.me/${phoneNumber}" target="_blank" class="text-blue-500 hover:underline">
+                                ${item.phone}
+                            </a>
+                        </td>
+                        <td class="px-6 py-4 text-sm text-gray-900 max-w-md">
+                            ${item.pesan}
+                        </td>
+                        <td class="px-6 py-4 whitespace-nowrap text-sm">
+                            <a href="https://wa.me/${phoneNumber}?text=${encodedReply}" 
+                               target="_blank" 
+                               class="bg-green-500 text-white hover:bg-green-600 font-bold py-2 px-3 rounded-lg text-xs transition-colors flex items-center justify-center space-x-1">
+                                <span>Balas Pesan</span>
+                            </a>
+                        </td>
+                    `;
+                });
+
+                 if (data.length === 0) {
+                     tableBody.innerHTML = `<tr><td colspan="6" class="text-center py-4 text-gray-500">Tidak ada pesan kontak yang ditemukan.</td></tr>`;
+                }
+
+            } catch (error) {
+                console.error('Error memuat kontak:', error);
+                tableBody.innerHTML = `<tr><td colspan="6" class="text-center py-4 text-red-500">Gagal memuat data: ${error.message}</td></tr>`;
+            } finally {
+                loading.classList.add('hidden');
+            }
+        }
+
+        // ====================================================================
+        // FUNGSI UTILITY
+        // ====================================================================
+
+        function formatDate(dateString) {
+            if (!dateString) return '-';
+            const date = new Date(dateString + 'T00:00:00'); 
+            const options = { year: 'numeric', month: 'long', day: 'numeric' };
+            return date.toLocaleDateString('id-ID', options);
+        }
+        
+        function formatDateTime(isoString) {
+            if (!isoString) return '-';
+            const date = new Date(isoString);
+            const options = { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' };
+            return date.toLocaleDateString('id-ID', options);
+        }
+    </script>
+</body>
+</html>
